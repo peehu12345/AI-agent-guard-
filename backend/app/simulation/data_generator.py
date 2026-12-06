@@ -25,13 +25,13 @@ RISK_LEVELS = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 RISK_WEIGHTS = [0.30, 0.35, 0.25, 0.10]
 
 
-def generate_customers(n: int, rng: random.Random) -> list[dict]:
+def generate_customers(n: int, rng: random.Random, customer_offset: int = 0) -> list[dict]:
     """Generate n synthetic customers."""
     customers = []
     for i in range(n):
         first = rng.choice(FIRST_NAMES)
         last = rng.choice(LAST_NAMES)
-        cid = f"CUS-{1000 + i}"
+        cid = f"CUS-{1000 + customer_offset + i}"
         # Lifetime value between 5k and 5L
         value = round(rng.uniform(5000, 500000), 2)
         # 10% opt-out rate
@@ -59,12 +59,17 @@ def generate_customers(n: int, rng: random.Random) -> list[dict]:
     return customers
 
 
-def generate_transactions(customers: list[dict], n: int, rng: random.Random) -> list[dict]:
+def generate_transactions(
+    customers: list[dict],
+    n: int,
+    rng: random.Random,
+    txn_offset: int = 0,
+) -> list[dict]:
     """Generate n synthetic failed transactions across the customers."""
     transactions = []
     for i in range(n):
         customer = rng.choice(customers)
-        tid = f"TXN-{10000 + i}"
+        tid = f"TXN-{10000 + txn_offset + i}"
         # Amount: Rs. 500 to Rs. 1,50,000
         amount = round(rng.uniform(500, 150000), 2)
         retry_count = rng.choices([0, 1, 2, 3], weights=[0.4, 0.3, 0.2, 0.1])[0]

@@ -13,7 +13,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
     styles = 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400';
   } else if (norm === 'REVIEW' || norm === 'PENDING' || norm === 'AWAITING_REVIEW' || norm === 'MODIFIED') {
     styles = 'bg-amber-500/10 border-amber-500/20 text-amber-400';
-  } else if (norm === 'STOP' || norm === 'FAILED' || norm === 'BLOCKED' || norm === 'REJECTED') {
+  } else if (norm === 'STOP' || norm === 'STOPPED' || norm === 'FAILED' || norm === 'BLOCKED' || norm === 'REJECTED') {
     styles = 'bg-red-500/10 border-red-500/20 text-red-400';
   } else if (norm === 'RUNNING') {
     styles = 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400 animate-pulse';

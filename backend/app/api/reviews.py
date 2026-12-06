@@ -1,14 +1,18 @@
 """Human Reviews API — list and process reviews."""
+import uuid
 from datetime import datetime
+from decimal import Decimal
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
 from app.database import get_db
-from app.models import HumanReview, Decision
+from app.models import HumanReview, Decision, Transaction, AuditLog
 
 router = APIRouter(prefix="/api/reviews", tags=["Reviews"])
+
+VALID_REVIEW_ACTIONS = {"APPROVE", "REJECT", "MODIFY"}
 
 
 class ReviewAction(BaseModel):
@@ -47,32 +51,85 @@ async def process_review(
     body: ReviewAction,
     db: AsyncSession = Depends(get_db),
 ):
-    """Process a human review (approve/reject/modify)."""
+    """Process a human review (approve/reject/modify) and sync Decision, Transaction, and AuditLog."""
+    action = body.action.upper()
+    if action not in VALID_REVIEW_ACTIONS:
+        raise HTTPException(status_code=422, detail=f"Invalid action '{body.action}'. Must be one of {sorted(VALID_REVIEW_ACTIONS)}")
+
+    if action == "MODIFY" and not body.modified_action:
+        raise HTTPException(status_code=422, detail="modified_action is required when action is MODIFY")
+
     review = await db.get(HumanReview, review_id)
     if not review:
         raise HTTPException(status_code=404, detail="Review not found")
 
-    review.status = body.action.upper() + "D" if body.action != "MODIFY" else "MODIFIED"
-    review.reviewer_action = body.action
+    review.status = "MODIFIED" if action == "MODIFY" else f"{action}D"
+    review.reviewer_action = action
     review.reviewer_notes = body.notes
     review.modified_action = body.modified_action
     review.reviewed_at = datetime.utcnow()
 
-    # Update the parent decision
+    # Update the parent decision and linked transaction
     decision = await db.get(Decision, review.decision_id)
+    txn_result = await db.execute(
+        select(Transaction).where(Transaction.transaction_id == review.transaction_id)
+    )
+    txn = txn_result.scalar_one_or_none()
+
+    recovered = Decimal("0")
+    final_action = decision.final_action if decision else (body.modified_action or "STOP")
+    execution_result = "SKIPPED"
+
     if decision:
-        if body.action == "APPROVE":
-            decision.execution_status = "EXECUTED"
-            decision.execution_result = "SUCCESS"
-        elif body.action == "REJECT":
+        if action == "REJECT" or (action == "MODIFY" and body.modified_action == "STOP"):
             decision.execution_status = "BLOCKED"
             decision.execution_result = "SKIPPED"
             decision.final_action = "STOP"
-        elif body.action == "MODIFY":
-            decision.final_action = body.modified_action or decision.final_action
+            decision.recovered_amount = Decimal("0")
+            final_action = "STOP"
+            execution_result = "SKIPPED"
+            if txn:
+                txn.status = "STOPPED"
+        else:
+            if action == "MODIFY" and body.modified_action:
+                decision.final_action = body.modified_action
+            final_action = decision.final_action
             decision.execution_status = "EXECUTED"
             decision.execution_result = "SUCCESS"
+            execution_result = "SUCCESS"
+            if txn:
+                recovered = Decimal(str(round(float(txn.amount), 2)))
+                decision.recovered_amount = recovered
+                txn.status = "RECOVERED"
+
+    # Append compliance audit entry for human intervention
+    note_suffix = f" | Notes: {body.notes}" if body.notes else ""
+    db.add(AuditLog(
+        id=str(uuid.uuid4()),
+        event_type="HUMAN_REVIEW",
+        transaction_id=review.transaction_id,
+        customer_id=review.customer_id,
+        agent_ids=["HumanReviewer"],
+        conflict_detected=False,
+        ai_recommendation=decision.ai_recommended_action if decision else None,
+        ai_confidence=decision.ai_confidence if decision else None,
+        policy_decision="ALLOW" if execution_result == "SUCCESS" else "STOP",
+        triggered_policies=decision.triggered_policies if decision else [],
+        final_action=final_action,
+        execution_result=execution_result,
+        recovered_amount=recovered,
+        amount=txn.amount if txn else None,
+        risk_level=decision.ai_risk_level if decision else "MEDIUM",
+        reason=f"Human reviewer {action.lower()}d action -> {final_action}{note_suffix}",
+        simulation_run_id=decision.simulation_run_id if decision else None,
+    ))
 
     await db.commit()
 
-    return {"message": f"Review {body.action}d successfully", "review_id": review_id}
+    return {
+        "message": f"Review {action}d successfully",
+        "review_id": review_id,
+        "status": review.status,
+        "final_action": final_action,
+        "recovered_amount": float(recovered),
+    }

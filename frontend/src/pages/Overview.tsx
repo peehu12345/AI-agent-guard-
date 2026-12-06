@@ -33,20 +33,23 @@ export const Overview: React.FC = () => {
   const [decisions, setDecisions] = useState<any[]>([]);
   const [conflicts, setConflicts] = useState<any[]>([]);
   const [pieData, setPieData] = useState<any[]>([]);
+  const [historyData, setHistoryData] = useState<Array<{ name: string; AtRisk: number; Recovered: number }>>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [kpiRes, decRes, confRes, pieRes] = await Promise.all([
+      const [kpiRes, decRes, confRes, pieRes, histRes] = await Promise.all([
         api.getDashboardKPIs(),
         api.getDecisions(),
         api.getConflicts(),
-        api.getDecisionBreakdown()
+        api.getDecisionBreakdown(),
+        api.getRecoveryHistory()
       ]);
       setKpis(kpiRes);
       setDecisions(decRes.slice(0, 5));
       setConflicts(confRes.slice(0, 3));
+      setHistoryData(histRes || []);
 
       // Handle pie chart styling
       const formattedPie = pieRes.map(item => {
@@ -76,14 +79,6 @@ export const Overview: React.FC = () => {
       </div>
     );
   }
-
-  // Sample recovery chart history data matching seed
-  const historyData = [
-    { name: 'Hour 1', AtRisk: 120000, Recovered: 45000 },
-    { name: 'Hour 2', AtRisk: 340000, Recovered: 135000 },
-    { name: 'Hour 3', AtRisk: 510000, Recovered: 240000 },
-    { name: 'Hour 4', AtRisk: 2790960, Recovered: 135320 },
-  ];
 
   return (
     <div className="space-y-8">

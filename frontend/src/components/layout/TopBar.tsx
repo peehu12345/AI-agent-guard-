@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Play, RotateCcw, Activity } from 'lucide-react';
+import { Play, Activity, Sparkles, Cpu } from 'lucide-react';
 import api from '../../services/api';
 
 interface TopBarProps {
@@ -8,6 +8,7 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({ onRefreshData }) => {
   const [isRunning, setIsRunning] = useState(false);
+  const [useLlm, setUseLlm] = useState(false);
   const [statusText, setStatusText] = useState('Idle');
   const [progress, setProgress] = useState(0);
 
@@ -46,7 +47,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onRefreshData }) => {
       setIsRunning(true);
       setStatusText('Starting...');
       setProgress(0);
-      await api.runSimulation();
+      await api.runSimulation(useLlm);
       if (onRefreshData) onRefreshData();
     } catch (e) {
       console.error(e);
@@ -75,6 +76,20 @@ export const TopBar: React.FC<TopBarProps> = ({ onRefreshData }) => {
             </div>
           </div>
         )}
+        <button
+          type="button"
+          onClick={() => setUseLlm(!useLlm)}
+          disabled={isRunning}
+          title="Toggle between fast deterministic mock supervisor and live Gemini AI supervisor"
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-all duration-200 cursor-pointer disabled:opacity-50 ${
+            useLlm
+              ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {useLlm ? <Sparkles className="w-3.5 h-3.5 text-violet-400" /> : <Cpu className="w-3.5 h-3.5 text-slate-400" />}
+          <span>{useLlm ? 'Gemini AI' : 'Mock Mode'}</span>
+        </button>
         <button
           onClick={handleStartSimulation}
           disabled={isRunning}

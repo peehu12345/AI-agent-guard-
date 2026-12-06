@@ -19,7 +19,7 @@ from app.models import (
 from app.agents import ALL_AGENTS
 from app.conflicts.detector import detect_conflicts
 from app.conflicts.resolver import resolve_conflict
-from app.supervisor.mock_supervisor import mock_analyze
+from app.supervisor.supervisor import analyze as supervisor_analyze
 from app.policies.engine import PolicyEngine
 from app.simulation.data_generator import generate_customers, generate_transactions
 
@@ -33,10 +33,17 @@ class SimulationEngine:
     supervises with AI, applies policies, and logs everything.
     """
 
-    def __init__(self, seed: int = 42, num_customers: int = 20, num_transactions: int = 40):
+    def __init__(
+        self,
+        seed: int = 42,
+        num_customers: int = 20,
+        num_transactions: int = 40,
+        use_llm: bool = False,
+    ):
         self.seed = seed
         self.num_customers = num_customers
         self.num_transactions = num_transactions
+        self.use_llm = use_llm
         self.rng = random.Random(seed)
         self.policy_engine = PolicyEngine()
 
@@ -80,13 +87,16 @@ class SimulationEngine:
             for p in policies_orm
         ]
 
-        # Step 1: Generate synthetic data
+        # Step 1: Generate synthetic data with non-colliding ID offsets
         logger.info("Step 1: Generating synthetic data...")
-        customers_data = generate_customers(self.num_customers, self.rng)
-        transactions_data = generate_transactions(customers_data, self.num_transactions, self.rng)
+        customer_offset = (await session.execute(select(func.count(Customer.id)))).scalar() or 0
+        txn_offset = (await session.execute(select(func.count(Transaction.id)))).scalar() or 0
+        customers_data = generate_customers(self.num_customers, self.rng, customer_offset=customer_offset)
+        transactions_data = generate_transactions(customers_data, self.num_transactions, self.rng, txn_offset=txn_offset)
 
         # Build a lookup map
         customer_map = {}
+        txn_orm_map = {}
         for cd in customers_data:
             c = Customer(**cd)
             session.add(c)
@@ -95,6 +105,7 @@ class SimulationEngine:
         for td in transactions_data:
             t = Transaction(**td)
             session.add(t)
+            txn_orm_map[td["transaction_id"]] = t
 
         await session.commit()
 
@@ -228,8 +239,8 @@ class SimulationEngine:
             else:
                 winning_rec = rec
 
-            # AI Supervisor analysis (mock for simulation speed)
-            ai_result = mock_analyze(context)
+            # AI Supervisor analysis (uses Gemini API when use_llm=True, falls back to mock)
+            ai_result, used_llm = await supervisor_analyze(context, use_llm=self.use_llm)
 
             ai_recommendation = {
                 "recommended_action": ai_result.recommended_action,
@@ -240,6 +251,7 @@ class SimulationEngine:
 
             # Policy Engine — FINAL AUTHORITY
             policy_result = self.policy_engine.evaluate(context, ai_recommendation, db_policies)
+            txn_obj = txn_orm_map.get(txn_id)
 
             # Determine final action
             if policy_result.decision == "STOP":
@@ -250,6 +262,8 @@ class SimulationEngine:
                 stats["stopped"] += 1
                 if policy_result.overrides_ai:
                     stats["unsafe_blocked"] += 1
+                if txn_obj:
+                    txn_obj.status = "STOPPED"
             elif policy_result.decision == "REVIEW":
                 final_action = ai_result.recommended_action
                 execution_status = "AWAITING_REVIEW"
@@ -257,6 +271,8 @@ class SimulationEngine:
                 recovered = 0.0
                 stats["reviewed"] += 1
                 stats["human_escalations"] += 1
+                if txn_obj:
+                    txn_obj.status = "PENDING"
             else:  # ALLOW
                 final_action = ai_result.recommended_action
                 execution_status = "EXECUTED"
@@ -267,6 +283,8 @@ class SimulationEngine:
                 if success and final_action != "STOP":
                     recovered = round(amount * self.rng.uniform(0.7, 1.0), 2)
                     execution_result = "SUCCESS"
+                    if txn_obj:
+                        txn_obj.status = "RECOVERED"
                 else:
                     recovered = 0.0
                     execution_result = "FAILURE"

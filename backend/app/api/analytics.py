@@ -18,9 +18,9 @@ async def get_dashboard(db: AsyncSession = Depends(get_db)):
     # Total transactions
     txn_count = (await db.execute(select(func.count(Transaction.id)))).scalar() or 0
 
-    # Total revenue at risk
+    # Total revenue at risk (total failed transaction value entering the recovery pipeline)
     revenue_at_risk = (await db.execute(
-        select(func.sum(Transaction.amount)).where(Transaction.status == "FAILED")
+        select(func.sum(Transaction.amount))
     )).scalar() or 0
 
     # Decision stats
@@ -159,3 +159,55 @@ async def get_recent_activity(db: AsyncSession = Depends(get_db)):
         }
         for log in logs
     ]
+
+
+@router.get("/recovery-history")
+async def get_recovery_history(db: AsyncSession = Depends(get_db)):
+    """Cumulative At Risk vs Recovered series derived from real DB records."""
+    runs_result = await db.execute(
+        select(SimulationRun)
+        .where(SimulationRun.status == "COMPLETED")
+        .order_by(SimulationRun.started_at.asc())
+    )
+    runs = runs_result.scalars().all()
+
+    if len(runs) > 1:
+        cum_at_risk = 0.0
+        cum_recovered = 0.0
+        series = []
+        for idx, run in enumerate(runs, start=1):
+            cum_at_risk += float(run.revenue_at_risk or 0)
+            cum_recovered += float(run.gross_recovered or 0)
+            series.append({
+                "name": f"Run {idx}",
+                "AtRisk": round(cum_at_risk, 2),
+                "Recovered": round(cum_recovered, 2),
+            })
+        return series
+
+    # Single run (or seeded state): group decisions+transactions chronologically into up to 6 buckets
+    rows_result = await db.execute(
+        select(Transaction.amount, Decision.recovered_amount)
+        .join(Decision, Decision.transaction_id == Transaction.transaction_id)
+        .order_by(Transaction.created_at.asc(), Decision.created_at.asc())
+    )
+    rows = rows_result.all()
+    if not rows:
+        return []
+
+    buckets = min(6, len(rows))
+    chunk_size = max(1, (len(rows) + buckets - 1) // buckets)
+    cum_at_risk = 0.0
+    cum_recovered = 0.0
+    series = []
+    for idx in range(0, len(rows), chunk_size):
+        chunk = rows[idx: idx + chunk_size]
+        cum_at_risk += sum(float(r[0] or 0) for r in chunk)
+        cum_recovered += sum(float(r[1] or 0) for r in chunk)
+        batch_num = (idx // chunk_size) + 1
+        series.append({
+            "name": f"Batch {batch_num}",
+            "AtRisk": round(cum_at_risk, 2),
+            "Recovered": round(cum_recovered, 2),
+        })
+    return series

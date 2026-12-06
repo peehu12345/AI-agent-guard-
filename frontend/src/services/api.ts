@@ -5,6 +5,7 @@ import type {
   Decision,
   Policy,
   HumanReview,
+  Transaction,
   DashboardKPIs
 } from '../types';
 
@@ -20,15 +21,25 @@ export const api = {
   getPolicyTriggers: () => client.get<any[]>('/api/analytics/policy-triggers').then(res => res.data),
   getRiskDistribution: () => client.get<any[]>('/api/analytics/risk-distribution').then(res => res.data),
   getRecentActivity: () => client.get<any[]>('/api/analytics/recent-activity').then(res => res.data),
+  getRecoveryHistory: () => client.get<Array<{ name: string; AtRisk: number; Recovered: number }>>('/api/analytics/recovery-history').then(res => res.data),
 
   // Simulation
-  runSimulation: () => client.post<{ message: string; status: string }>('/api/simulation/run').then(res => res.data),
+  runSimulation: (useLlm = false) =>
+    client.post<{ message: string; status: string; use_llm?: boolean; llm_configured?: boolean }>('/api/simulation/run', { use_llm: useLlm }).then(res => res.data),
   getSimulationStatus: () => client.get<any>('/api/simulation/status').then(res => res.data),
 
-  // Agents & Policies
+  // Agents, Transactions & Policies
   getAgents: () => client.get<Agent[]>('/api/agents').then(res => res.data),
+  getTransactions: (status?: string, riskLevel?: string) => {
+    const params: Record<string, string> = {};
+    if (status) params.status = status;
+    if (riskLevel) params.risk_level = riskLevel;
+    return client.get<Transaction[]>('/api/transactions', { params }).then(res => res.data);
+  },
   getPolicies: () => client.get<Policy[]>('/api/policies').then(res => res.data),
   togglePolicy: (id: string) => client.patch<any>(`/api/policies/${id}/toggle`).then(res => res.data),
+  updatePolicy: (id: string, parameterValue: string) =>
+    client.patch<any>(`/api/policies/${id}`, { parameter_value: parameterValue }).then(res => res.data),
 
   // Decisions & Conflicts
   getDecisions: (policyDecision?: string) => {
