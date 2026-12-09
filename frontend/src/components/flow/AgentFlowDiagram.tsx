@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   ReactFlow,
   Background,
@@ -8,19 +8,25 @@ import {
   MarkerType
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { DashboardKPIs } from '../../types';
 
 interface FlowProps {
   conflicts?: any[];
+  kpis?: DashboardKPIs | null;
 }
 
-export const AgentFlowDiagram: React.FC<FlowProps> = ({ conflicts = [] }) => {
-  // Let's check if there is an active conflict
+export const AgentFlowDiagram: React.FC<FlowProps> = ({ conflicts = [], kpis = null }) => {
   const hasConflict = conflicts.length > 0;
+  const txnLabel = kpis ? `Failed Txns (${kpis.total_transactions})` : 'Customer Transaction';
+  const guardLabel = `AgentGuard Router\n(${conflicts.length} Conflicts Intercepted)`;
+  const outLabel = kpis
+    ? `ALLOW: ${kpis.actions_allowed} | REVIEW: ${kpis.actions_reviewed} | STOP: ${kpis.actions_stopped}`
+    : 'ALLOW / REVIEW / STOP';
   
   const initialNodes = [
     {
       id: 'cust',
-      data: { label: 'Customer Transaction' },
+      data: { label: txnLabel },
       position: { x: 50, y: 150 },
       style: {
         background: 'rgba(59, 130, 246, 0.1)',
@@ -102,7 +108,7 @@ export const AgentFlowDiagram: React.FC<FlowProps> = ({ conflicts = [] }) => {
     },
     {
       id: 'guard',
-      data: { label: '🛡️ AgentGuard Router' },
+      data: { label: guardLabel },
       position: { x: 520, y: 150 },
       style: {
         background: 'rgba(79, 70, 229, 0.2)',
@@ -135,7 +141,7 @@ export const AgentFlowDiagram: React.FC<FlowProps> = ({ conflicts = [] }) => {
     },
     {
       id: 'out',
-      data: { label: 'ALLOW / REVIEW / STOP' },
+      data: { label: outLabel },
       position: { x: 1020, y: 150 },
       style: {
         background: 'rgba(16, 185, 129, 0.15)',
@@ -192,11 +198,22 @@ export const AgentFlowDiagram: React.FC<FlowProps> = ({ conflicts = [] }) => {
     }
   ];
 
-  const [nodes, , onNodesChange] = useNodesState(initialNodes);
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, , onEdgesChange] = useEdgesState(initialEdges);
 
+  useEffect(() => {
+    setNodes((prev) =>
+      prev.map((node) => {
+        if (node.id === 'cust') return { ...node, data: { label: txnLabel } };
+        if (node.id === 'guard') return { ...node, data: { label: guardLabel } };
+        if (node.id === 'out') return { ...node, data: { label: outLabel } };
+        return node;
+      })
+    );
+  }, [txnLabel, guardLabel, outLabel, setNodes]);
+
   return (
-    <div className="w-full h-96 border border-slate-900 rounded-xl overflow-hidden bg-slate-950/40">
+    <div className="w-full h-72 sm:h-96 border border-slate-900 rounded-xl overflow-hidden bg-slate-950/40">
       <ReactFlow
         nodes={nodes}
         edges={edges}

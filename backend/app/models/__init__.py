@@ -8,8 +8,9 @@ from app.models.decision import Decision
 from app.models.review import HumanReview
 from app.models.audit import AuditLog
 from app.models.simulation import SimulationRun
+from app.models.user import User
 
 __all__ = [
     "Customer", "Transaction", "Agent", "AgentRecommendation",
-    "Conflict", "Policy", "Decision", "HumanReview", "AuditLog", "SimulationRun"
+    "Conflict", "Policy", "Decision", "HumanReview", "AuditLog", "SimulationRun", "User"
 ]

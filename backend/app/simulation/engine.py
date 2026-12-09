@@ -79,13 +79,20 @@ class SimulationEngine:
 
     async def _execute_pipeline(self, session: AsyncSession, run_id: str):
         """The core simulation pipeline."""
-        # Load default policies
+        # Load default policies and active agents
         result = await session.execute(select(Policy))
         policies_orm = result.scalars().all()
         db_policies = [
             {"name": p.name, "parameter_value": p.parameter_value, "is_active": p.is_active}
             for p in policies_orm
         ]
+
+        agents_orm = (await session.execute(select(Agent))).scalars().all()
+        if agents_orm:
+            active_agent_ids = {a.agent_id for a in agents_orm if a.is_active}
+            active_agents = [a for a in ALL_AGENTS if a.agent_id in active_agent_ids]
+        else:
+            active_agents = list(ALL_AGENTS)
 
         # Step 1: Generate synthetic data with non-colliding ID offsets
         logger.info("Step 1: Generating synthetic data...")
@@ -140,7 +147,7 @@ class SimulationEngine:
                 ),
             }
 
-            for agent in ALL_AGENTS:
+            for agent in active_agents:
                 if agent.can_handle(context):
                     rec = agent.generate_recommendation(context)
                     rec["_context"] = context  # stash for later use

@@ -89,8 +89,8 @@ export const Conflicts: React.FC = () => {
                   </div>
 
                   {isExpanded && (
-                    <div className="bg-slate-950/40 rounded-xl p-5 border border-slate-900 grid grid-cols-1 md:grid-cols-2 gap-6 animate-fadeIn">
-                      <div className="space-y-3 border-r border-slate-900 pr-6">
+                    <div className="bg-slate-950/40 rounded-xl p-4 sm:p-5 border border-slate-900 grid grid-cols-1 md:grid-cols-2 gap-6 animate-fadeIn">
+                      <div className="space-y-3 md:border-r md:border-slate-900 md:pr-6">
                         <h4 className="text-xs font-semibold uppercase text-emerald-400 tracking-wider">Resolution Outcome</h4>
                         <div className="space-y-2">
                           <div className="flex items-center gap-2">

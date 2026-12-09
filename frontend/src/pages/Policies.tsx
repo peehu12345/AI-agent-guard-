@@ -149,7 +149,7 @@ export const Policies: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 border-l border-slate-900 pl-6 h-full min-w-[150px] justify-end">
+              <div className="flex items-center gap-4 md:border-l md:border-slate-900 md:pl-6 w-full md:w-auto md:min-w-[150px] justify-end">
                 <button
                   onClick={() => handleToggle(p.id)}
                   className={`px-4 py-2 rounded-lg text-xs font-semibold border transition-all duration-200 cursor-pointer ${

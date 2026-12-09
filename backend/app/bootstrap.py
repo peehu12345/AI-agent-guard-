@@ -2,10 +2,14 @@
 import logging
 import uuid
 from datetime import datetime
-from sqlalchemy import select, func
+from sqlalchemy import select, func, delete
 from app.database import async_session_factory
-from app.models import Agent, Policy, SimulationRun
+from app.models import (
+    Agent, Policy, SimulationRun, User,
+    Customer, Transaction, AgentRecommendation, Conflict, Decision, HumanReview, AuditLog
+)
 from app.simulation.engine import SimulationEngine
+from app.api.auth import hash_password
 
 logger = logging.getLogger("agentguard.bootstrap")
 
@@ -122,6 +126,20 @@ async def ensure_seeded(session_factory=async_session_factory, run_initial_sim: 
             seeded = True
 
         await session.commit()
+
+        user_count = (await session.execute(select(func.count(User.id)))).scalar() or 0
+        if user_count == 0:
+            session.add(User(
+                id=str(uuid.uuid4()),
+                username="admin@agentguard.ai",
+                full_name="AgentGuard Lead",
+                password_hash=hash_password("agentguard123"),
+                role="ADMIN",
+                is_active=True,
+            ))
+            await session.commit()
+            seeded = True
+
         sim_count = (await session.execute(select(func.count(SimulationRun.id)))).scalar() or 0
 
     if run_initial_sim and sim_count == 0:
@@ -131,3 +149,15 @@ async def ensure_seeded(session_factory=async_session_factory, run_initial_sim: 
         seeded = True
 
     return seeded
+
+
+async def reset_demo_data(session_factory=async_session_factory) -> str:
+    """Clear transactional/simulation records and re-run initial demo simulation."""
+    async with session_factory() as session:
+        for model in (AuditLog, HumanReview, Decision, Conflict, AgentRecommendation, Transaction, Customer, SimulationRun):
+            await session.execute(delete(model))
+        await session.commit()
+
+    await ensure_seeded(session_factory=session_factory, run_initial_sim=False)
+    engine = SimulationEngine(seed=42, num_customers=20, num_transactions=40)
+    return await engine.run()

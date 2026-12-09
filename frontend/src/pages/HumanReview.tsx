@@ -117,7 +117,7 @@ export const HumanReview: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 border-t border-slate-900 pt-4">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 border-t border-slate-900 pt-4">
                   <button
                     onClick={() => handleAction(r.id, 'APPROVE')}
                     className="flex-1 flex justify-center items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 text-emerald-400 py-2 rounded-lg text-xs font-semibold cursor-pointer"
@@ -159,6 +159,7 @@ export const HumanReview: React.FC = () => {
                   <th className="p-4">Customer</th>
                   <th className="p-4">Tx ID</th>
                   <th className="p-4">Decision Status</th>
+                  <th className="p-4">Reviewed By</th>
                   <th className="p-4">Justification Notes</th>
                   <th className="p-4">Reviewed At</th>
                 </tr>
@@ -169,6 +170,7 @@ export const HumanReview: React.FC = () => {
                     <td className="p-4 font-mono text-slate-300">{r.customer_id}</td>
                     <td className="p-4 font-mono text-slate-300">{r.transaction_id}</td>
                     <td className="p-4"><StatusBadge status={r.status} /></td>
+                    <td className="p-4 font-mono text-xs text-indigo-300">{r.reviewed_by || 'System'}</td>
                     <td className="p-4 text-xs text-slate-400 max-w-xs truncate">{r.reviewer_notes || 'N/A'}</td>
                     <td className="p-4 text-xs text-slate-500">{formatDateTime(r.reviewed_at)}</td>
                   </tr>

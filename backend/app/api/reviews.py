@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.models import HumanReview, Decision, Transaction, AuditLog
+from app.models import HumanReview, Decision, Transaction, AuditLog, SimulationRun, User
+from app.api.auth import get_current_user
 
 router = APIRouter(prefix="/api/reviews", tags=["Reviews"])
 
@@ -38,6 +39,7 @@ async def list_reviews(db: AsyncSession = Depends(get_db)):
             "reviewer_action": r.reviewer_action,
             "reviewer_notes": r.reviewer_notes,
             "modified_action": r.modified_action,
+            "reviewed_by": r.reviewed_by,
             "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
             "created_at": r.created_at.isoformat() if r.created_at else None,
         }
@@ -50,8 +52,9 @@ async def process_review(
     review_id: str,
     body: ReviewAction,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    """Process a human review (approve/reject/modify) and sync Decision, Transaction, and AuditLog."""
+    """Process a human review (approve/reject/modify) and sync Decision, Transaction, SimulationRun, and AuditLog."""
     action = body.action.upper()
     if action not in VALID_REVIEW_ACTIONS:
         raise HTTPException(status_code=422, detail=f"Invalid action '{body.action}'. Must be one of {sorted(VALID_REVIEW_ACTIONS)}")
@@ -67,6 +70,7 @@ async def process_review(
     review.reviewer_action = action
     review.reviewer_notes = body.notes
     review.modified_action = body.modified_action
+    review.reviewed_by = current_user.username
     review.reviewed_at = datetime.utcnow()
 
     # Update the parent decision and linked transaction
@@ -79,6 +83,7 @@ async def process_review(
     recovered = Decimal("0")
     final_action = decision.final_action if decision else (body.modified_action or "STOP")
     execution_result = "SKIPPED"
+    previous_recovered = Decimal(str(decision.recovered_amount or 0)) if decision else Decimal("0")
 
     if decision:
         if action == "REJECT" or (action == "MODIFY" and body.modified_action == "STOP"):
@@ -102,6 +107,13 @@ async def process_review(
                 decision.recovered_amount = recovered
                 txn.status = "RECOVERED"
 
+        if decision.simulation_run_id:
+            sim_run = await db.get(SimulationRun, decision.simulation_run_id)
+            if sim_run:
+                delta = recovered - previous_recovered
+                sim_run.gross_recovered = Decimal(str(round(max(0.0, float(sim_run.gross_recovered or 0) + float(delta)), 2)))
+                sim_run.net_recovered = Decimal(str(round(float(sim_run.gross_recovered) - float(sim_run.recovery_cost or 0), 2)))
+
     # Append compliance audit entry for human intervention
     note_suffix = f" | Notes: {body.notes}" if body.notes else ""
     db.add(AuditLog(
@@ -109,7 +121,7 @@ async def process_review(
         event_type="HUMAN_REVIEW",
         transaction_id=review.transaction_id,
         customer_id=review.customer_id,
-        agent_ids=["HumanReviewer"],
+        agent_ids=[f"Reviewer:{current_user.username}"],
         conflict_detected=False,
         ai_recommendation=decision.ai_recommended_action if decision else None,
         ai_confidence=decision.ai_confidence if decision else None,
@@ -120,7 +132,7 @@ async def process_review(
         recovered_amount=recovered,
         amount=txn.amount if txn else None,
         risk_level=decision.ai_risk_level if decision else "MEDIUM",
-        reason=f"Human reviewer {action.lower()}d action -> {final_action}{note_suffix}",
+        reason=f"Reviewer ({current_user.username}) {action.lower()}d action -> {final_action}{note_suffix}",
         simulation_run_id=decision.simulation_run_id if decision else None,
     ))
 
@@ -130,6 +142,7 @@ async def process_review(
         "message": f"Review {action}d successfully",
         "review_id": review_id,
         "status": review.status,
+        "reviewed_by": review.reviewed_by,
         "final_action": final_action,
         "recovered_amount": float(recovered),
     }

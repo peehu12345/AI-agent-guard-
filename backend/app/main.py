@@ -10,11 +10,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import update
-from app.database import create_tables, async_session_factory
+from sqlalchemy import update, text
+from app.database import create_tables, async_session_factory, engine
 from app.models import SimulationRun
 from app.bootstrap import ensure_seeded
-from app.api import analytics, simulation, decisions, conflicts, reviews, agents, policies, transactions
+from app.api import analytics, simulation, decisions, conflicts, reviews, agents, policies, transactions, auth
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(name)s | %(levelname)s | %(message)s")
 logger = logging.getLogger("agentguard")
@@ -24,9 +24,14 @@ FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: create tables, clear stale RUNNING states, and auto-seed if DB is empty."""
+    """Startup: create tables, apply lightweight column migrations, clear stale RUNNING states, and auto-seed."""
     logger.info("AgentGuard starting up — creating database tables...")
     await create_tables()
+    async with engine.begin() as conn:
+        cols_res = await conn.execute(text("PRAGMA table_info(human_reviews)"))
+        cols = {row[1] for row in cols_res.fetchall()}
+        if cols and "reviewed_by" not in cols:
+            await conn.execute(text("ALTER TABLE human_reviews ADD COLUMN reviewed_by VARCHAR"))
     async with async_session_factory() as session:
         await session.execute(
             update(SimulationRun)
@@ -57,6 +62,7 @@ app.add_middleware(
 )
 
 # Register API routers
+app.include_router(auth.router)
 app.include_router(analytics.router)
 app.include_router(simulation.router)
 app.include_router(decisions.router)

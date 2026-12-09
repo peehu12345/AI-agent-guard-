@@ -18,5 +18,6 @@ class HumanReview(Base):
     reviewer_action: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     reviewer_notes: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     modified_action: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    reviewed_by: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

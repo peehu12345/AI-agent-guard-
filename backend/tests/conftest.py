@@ -1,3 +1,4 @@
+import uuid
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
@@ -5,6 +6,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.models import User
+from app.api.auth import hash_password, create_access_token
 
 
 @pytest_asyncio.fixture
@@ -44,3 +47,20 @@ async def client(db_session: AsyncSession):
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def auth_headers(db_session: AsyncSession):
+    """Create a test operator user and return Bearer authorization headers."""
+    user = User(
+        id=str(uuid.uuid4()),
+        username="tester@agentguard.ai",
+        full_name="Test Operator",
+        password_hash=hash_password("secret123"),
+        role="ADMIN",
+        is_active=True,
+    )
+    db_session.add(user)
+    await db_session.commit()
+    token = create_access_token(user)
+    return {"Authorization": f"Bearer {token}"}

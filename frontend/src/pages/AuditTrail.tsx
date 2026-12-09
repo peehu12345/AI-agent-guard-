@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Activity, Shield, HelpCircle, ArrowRight } from 'lucide-react';
+import { Activity, Search, Download } from 'lucide-react';
 import api from '../services/api';
 import { AgentBadge } from '../components/ui/AgentBadge';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -10,6 +10,7 @@ export const AuditTrail: React.FC = () => {
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     api.getRecentActivity()
@@ -22,6 +23,39 @@ export const AuditTrail: React.FC = () => {
     setExpandedId(expandedId === id ? null : id);
   };
 
+  const filteredLogs = logs.filter((log) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.trim().toLowerCase();
+    return (
+      (log.transaction_id || '').toLowerCase().includes(q) ||
+      (log.customer_id || '').toLowerCase().includes(q) ||
+      (log.reason || '').toLowerCase().includes(q)
+    );
+  });
+
+  const exportCsv = () => {
+    const header = ['Event Type', 'Tx ID', 'Customer ID', 'Policy Decision', 'Final Action', 'Result', 'Recovered', 'Reason', 'Timestamp'];
+    const rows = filteredLogs.map((l) => [
+      l.event_type,
+      l.transaction_id || '',
+      l.customer_id || '',
+      l.policy_decision || '',
+      l.final_action || '',
+      l.execution_result || '',
+      l.recovered_amount ?? 0,
+      `"${(l.reason || '').replace(/"/g, '""')}"`,
+      l.created_at || ''
+    ]);
+    const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'agentguard_audit_trail.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -31,27 +65,49 @@ export const AuditTrail: React.FC = () => {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-100">Audit Trail Registry</h2>
-        <p className="text-sm text-slate-400">Append-only compliance log tracing agent recommendations, AI advice and deterministic policy overrides.</p>
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-100">Audit Trail Registry</h2>
+          <p className="text-xs sm:text-sm text-slate-400">Append-only compliance log tracing agent recommendations, AI advice and deterministic policy overrides.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:flex-none">
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search Tx / Reason..."
+              className="w-full sm:w-52 bg-slate-900 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/20 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
+        </div>
       </div>
 
       <div className="space-y-4">
-        {logs.map((log) => {
+        {filteredLogs.map((log) => {
           const isExpanded = expandedId === log.id;
           return (
             <div key={log.id} className="glass-panel rounded-xl overflow-hidden border border-slate-900 transition-all duration-300">
               <div
                 onClick={() => toggleExpand(log.id)}
-                className="p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 cursor-pointer hover:bg-slate-900/10 transition-colors select-none"
+                className="p-4 sm:p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 cursor-pointer hover:bg-slate-900/10 transition-colors select-none"
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold font-mono text-xs">
-                    {log.event_type === 'CONFLICT' ? 'CONF' : 'DEC'}
+                <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+                  <div className="w-10 h-10 shrink-0 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold font-mono text-xs">
+                    {log.event_type === 'CONFLICT' ? 'CONF' : log.event_type === 'HUMAN_REVIEW' ? 'REV' : 'DEC'}
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm text-slate-200 font-semibold">{log.transaction_id || 'SYSTEM_RUN'}</span>
                       <span className="text-[10px] text-slate-500">{formatDateTime(log.created_at)}</span>
                     </div>

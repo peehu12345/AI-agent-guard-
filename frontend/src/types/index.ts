@@ -1,3 +1,63 @@
+export interface User {
+  id: string;
+  username: string;
+  full_name: string;
+  role: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface EvaluateTransactionRequest {
+  amount: number;
+  retry_count: number;
+  recovery_probability: number;
+  intervention_cost: number;
+  previous_successful_payments: number;
+  last_contact_hours_ago: number;
+  customer_opt_out: boolean;
+  risk_level: string;
+  use_llm: boolean;
+}
+
+export interface EvaluateTransactionResponse {
+  evaluated_by: string;
+  proposals: Array<{
+    agent_id: string;
+    proposed_action: string;
+    confidence: number;
+    reasoning: string;
+    estimated_recovery: number;
+    estimated_cost: number;
+  }>;
+  conflict_detected: boolean;
+  conflict: string[];
+  resolution: {
+    winning_agent_id: string;
+    winning_action: string;
+    blocked_actions: Array<{ agent_id: string; action: string; reason: string }>;
+    resolution_reason: string;
+  } | null;
+  supervisor: {
+    used_llm: boolean;
+    recommended_action: string;
+    confidence: number;
+    risk_level: string;
+    reason: string;
+  };
+  policy: {
+    decision: 'ALLOW' | 'REVIEW' | 'STOP';
+    final_action: string;
+    triggered_policies: string[];
+    risk_level: string;
+    overrides_ai: boolean;
+    reason: string;
+  };
+}
+
 export interface Agent {
   id: string;
   agent_id: string;
@@ -103,6 +163,7 @@ export interface HumanReview {
   reviewer_action: string | null;
   reviewer_notes: string | null;
   modified_action: string | null;
+  reviewed_by?: string | null;
   reviewed_at: string | null;
   created_at: string;
 }

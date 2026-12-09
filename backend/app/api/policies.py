@@ -5,7 +5,8 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
-from app.models import Policy
+from app.models import Policy, User
+from app.api.auth import get_current_user
 
 router = APIRouter(prefix="/api/policies", tags=["Policies"])
 
@@ -68,7 +69,12 @@ async def list_policies(db: AsyncSession = Depends(get_db)):
 
 
 @router.patch("/{policy_id}")
-async def update_policy(policy_id: str, body: PolicyUpdate, db: AsyncSession = Depends(get_db)):
+async def update_policy(
+    policy_id: str,
+    body: PolicyUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Update a policy's parameter_value."""
     policy = await db.get(Policy, policy_id)
     if not policy:
@@ -88,7 +94,11 @@ async def update_policy(policy_id: str, body: PolicyUpdate, db: AsyncSession = D
 
 
 @router.patch("/{policy_id}/toggle")
-async def toggle_policy(policy_id: str, db: AsyncSession = Depends(get_db)):
+async def toggle_policy(
+    policy_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Toggle a policy's active status."""
     policy = await db.get(Policy, policy_id)
     if not policy:
