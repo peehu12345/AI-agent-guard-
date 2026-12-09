@@ -104,7 +104,13 @@ export const AuditTrail: React.FC = () => {
               >
                 <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
                   <div className="w-10 h-10 shrink-0 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold font-mono text-xs">
-                    {log.event_type === 'CONFLICT' ? 'CONF' : log.event_type === 'HUMAN_REVIEW' ? 'REV' : 'DEC'}
+                    {log.event_type === 'CONFLICT'
+                      ? 'CONF'
+                      : log.event_type === 'HUMAN_REVIEW'
+                      ? 'REV'
+                      : log.event_type === 'WEBHOOK_INGEST'
+                      ? 'WHK'
+                      : 'DEC'}
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

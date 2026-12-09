@@ -6,6 +6,7 @@ import json
 import secrets
 import time
 import uuid
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -102,14 +103,27 @@ async def get_current_user(
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(..., min_length=2, max_length=80)
+    username: str = Field(..., min_length=2, max_length=120)
     password: str = Field(..., min_length=4, max_length=128)
 
 
 class RegisterRequest(BaseModel):
-    username: str = Field(..., min_length=3, max_length=80)
+    username: str = Field(..., min_length=3, max_length=120)
     full_name: str = Field(..., min_length=2, max_length=120)
     password: str = Field(..., min_length=6, max_length=128)
+    organization: Optional[str] = Field("AgentGuard Workspace", max_length=120)
+    job_title: Optional[str] = Field("Payment Operations", max_length=100)
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    organization: str = Field(..., min_length=2, max_length=120)
+    job_title: Optional[str] = Field(None, max_length=100)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=4, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
 
 
 def _user_dict(user: User) -> dict:
@@ -117,18 +131,21 @@ def _user_dict(user: User) -> dict:
         "id": user.id,
         "username": user.username,
         "full_name": user.full_name,
+        "organization": user.organization or "AgentGuard HQ",
+        "job_title": user.job_title or "Operator",
         "role": user.role,
+        "created_at": user.created_at.isoformat() if user.created_at else None,
     }
 
 
 @router.post("/login")
 async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
-    """Authenticate by login ID (username/email) and password."""
+    """Authenticate by login ID (email/username) and password."""
     norm_user = body.username.strip().lower()
     result = await db.execute(select(User).where(User.username == norm_user))
     user = result.scalar_one_or_none()
     if not user or not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid login ID or password")
+        raise HTTPException(status_code=401, detail="Invalid email / login ID or password")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="User account is disabled")
 
@@ -137,16 +154,18 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
 
 @router.post("/register", status_code=201)
 async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    """Create a new operator login ID and return an access token."""
+    """Register a new operator/analyst account and return an access token."""
     norm_user = body.username.strip().lower()
     existing = (await db.execute(select(User).where(User.username == norm_user))).scalar_one_or_none()
     if existing:
-        raise HTTPException(status_code=409, detail="Login ID already exists")
+        raise HTTPException(status_code=409, detail="An account with this email / login ID already exists")
 
     user = User(
         id=str(uuid.uuid4()),
         username=norm_user,
         full_name=body.full_name.strip(),
+        organization=(body.organization or "AgentGuard Workspace").strip(),
+        job_title=(body.job_title or "Payment Operations").strip(),
         password_hash=hash_password(body.password),
         role="OPERATOR",
         is_active=True,
@@ -161,3 +180,42 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
 async def me(current_user: User = Depends(get_current_user)):
     """Return currently authenticated user profile."""
     return _user_dict(current_user)
+
+
+@router.patch("/profile")
+async def update_profile(
+    body: ProfileUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update the authenticated user's profile details."""
+    current_user.full_name = body.full_name.strip()
+    current_user.organization = body.organization.strip()
+    if body.job_title is not None:
+        current_user.job_title = body.job_title.strip() or "Operator"
+    await db.commit()
+    return _user_dict(current_user)
+
+
+@router.post("/change-password")
+async def change_password(
+    body: ChangePasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change the authenticated user's password."""
+    if not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    current_user.password_hash = hash_password(body.new_password)
+    await db.commit()
+    return {"message": "Password updated successfully"}
+
+
+@router.get("/team")
+async def list_team(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List workspace operators and admins."""
+    users = (await db.execute(select(User).order_by(User.created_at.asc()))).scalars().all()
+    return [_user_dict(u) for u in users]

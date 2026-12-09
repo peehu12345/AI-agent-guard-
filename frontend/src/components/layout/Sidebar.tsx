@@ -11,9 +11,11 @@ import {
   FileText,
   ShieldCheck,
   Sliders,
+  Settings,
   X
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useAuth } from '../../context/AuthContext';
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -21,16 +23,18 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => {
+  const { user } = useAuth();
   const menuItems = [
     { label: 'Overview', path: '/', icon: LayoutDashboard },
     { label: 'Live Activity', path: '/activity', icon: Activity },
-    { label: 'What-If Sandbox', path: '/sandbox', icon: Sliders },
+    { label: 'Sandbox & Webhooks', path: '/sandbox', icon: Sliders },
     { label: 'Agent Conflicts', path: '/conflicts', icon: AlertTriangle },
     { label: 'Human Review', path: '/reviews', icon: Users },
     { label: 'Transactions', path: '/transactions', icon: CreditCard },
     { label: 'Decisions', path: '/decisions', icon: CheckCircle },
     { label: 'Audit Trail', path: '/audit', icon: FileText },
     { label: 'Policies', path: '/policies', icon: ShieldCheck },
+    { label: 'Settings & Team', path: '/settings', icon: Settings },
   ];
 
   return (
@@ -89,8 +93,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-900 text-center">
-          <p className="text-[10px] text-slate-600 font-semibold tracking-wider uppercase">AgentGuard v1.1.0</p>
+        <div className="p-4 border-t border-slate-900 text-center space-y-0.5">
+          <p className="text-[11px] text-slate-400 font-semibold truncate">{user?.organization || 'AgentGuard HQ'}</p>
+          <p className="text-[10px] text-slate-600 font-semibold tracking-wider uppercase">AgentGuard v1.2.0</p>
         </div>
       </aside>
     </>

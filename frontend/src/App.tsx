@@ -1,9 +1,10 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Activity } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/layout/Layout';
 import Login from './pages/Login';
+import SignUp from './pages/SignUp';
 import Overview from './pages/Overview';
 import LiveActivity from './pages/LiveActivity';
 import Sandbox from './pages/Sandbox';
@@ -13,6 +14,7 @@ import Transactions from './pages/Transactions';
 import Decisions from './pages/Decisions';
 import AuditTrail from './pages/AuditTrail';
 import Policies from './pages/Policies';
+import Settings from './pages/Settings';
 
 const AppRoutes: React.FC = () => {
   const { user, loading } = useAuth();
@@ -27,7 +29,13 @@ const AppRoutes: React.FC = () => {
   }
 
   if (!user) {
-    return <Login />;
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<SignUp />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
   }
 
   return (
@@ -42,6 +50,10 @@ const AppRoutes: React.FC = () => {
         <Route path="/decisions" element={<Decisions />} />
         <Route path="/audit" element={<AuditTrail />} />
         <Route path="/policies" element={<Policies />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/signup" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
   );

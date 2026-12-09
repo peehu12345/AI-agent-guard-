@@ -126,6 +126,8 @@ export const LiveActivity: React.FC = () => {
                       ? 'COLLISION'
                       : event.event_type === 'HUMAN_REVIEW'
                       ? 'HUMAN REVIEW'
+                      : event.event_type === 'WEBHOOK_INGEST'
+                      ? 'WEBHOOK'
                       : 'DECISION'}
                   </span>
                   {event.policy_decision && <StatusBadge status={event.policy_decision} />}

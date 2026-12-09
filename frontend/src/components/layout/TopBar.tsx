@@ -156,7 +156,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onRefreshData, onMenuClick }) =>
           <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
             <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/80 border border-slate-800 px-2.5 py-1.5 rounded-lg">
               <UserIcon className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="max-w-[140px] truncate font-medium">{user.username}</span>
+              <span className="max-w-[140px] truncate font-medium">{user.full_name || user.username}</span>
             </div>
             <button
               type="button"

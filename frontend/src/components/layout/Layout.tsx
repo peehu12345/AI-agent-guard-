@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
-import { DemoBanner } from '../ui/DemoBanner';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -15,7 +14,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, onRefreshData }) => {
     <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-100">
       <Sidebar isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <DemoBanner />
         <TopBar
           onRefreshData={onRefreshData}
           onMenuClick={() => setMobileMenuOpen(true)}

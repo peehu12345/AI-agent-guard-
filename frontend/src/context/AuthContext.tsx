@@ -2,11 +2,20 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import api, { TOKEN_STORAGE_KEY } from '../services/api';
 import { User } from '../types';
 
+interface RegisterPayload {
+  username: string;
+  full_name: string;
+  password: string;
+  organization?: string;
+  job_title?: string;
+}
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, fullName: string, password: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
 
@@ -15,6 +24,11 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const refreshUser = async () => {
+    const profile = await api.getMe();
+    setUser(profile);
+  };
 
   useEffect(() => {
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -37,8 +51,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
   };
 
-  const register = async (username: string, fullName: string, password: string) => {
-    const res = await api.register(username, fullName, password);
+  const register = async (payload: RegisterPayload) => {
+    const res = await api.register(payload);
     localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
     setUser(res.user);
   };
@@ -49,7 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

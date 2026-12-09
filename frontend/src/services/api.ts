@@ -8,8 +8,10 @@ import type {
   EvaluateTransactionResponse,
   Policy,
   HumanReview,
+  SystemStatus,
   Transaction,
   User,
+  WebhookPaymentRequest,
   DashboardKPIs
 } from '../types';
 
@@ -28,12 +30,22 @@ client.interceptors.request.use((config) => {
 });
 
 export const api = {
-  // Auth
+  // Auth & Workspace
   login: (username: string, password: string) =>
     client.post<AuthResponse>('/api/auth/login', { username, password }).then(res => res.data),
-  register: (username: string, full_name: string, password: string) =>
-    client.post<AuthResponse>('/api/auth/register', { username, full_name, password }).then(res => res.data),
+  register: (payload: { username: string; full_name: string; password: string; organization?: string; job_title?: string }) =>
+    client.post<AuthResponse>('/api/auth/register', payload).then(res => res.data),
   getMe: () => client.get<User>('/api/auth/me').then(res => res.data),
+  updateProfile: (payload: { full_name: string; organization: string; job_title?: string }) =>
+    client.patch<User>('/api/auth/profile', payload).then(res => res.data),
+  changePassword: (current_password: string, new_password: string) =>
+    client.post<{ message: string }>('/api/auth/change-password', { current_password, new_password }).then(res => res.data),
+  getTeam: () => client.get<User[]>('/api/auth/team').then(res => res.data),
+
+  // System & Webhooks
+  getSystemStatus: () => client.get<SystemStatus>('/api/system/status').then(res => res.data),
+  ingestWebhook: (payload: WebhookPaymentRequest) =>
+    client.post<any>('/api/webhooks/payment-failed', payload).then(res => res.data),
 
   // Analytics
   getDashboardKPIs: () => client.get<DashboardKPIs>('/api/analytics/dashboard').then(res => res.data),

@@ -14,7 +14,7 @@ from sqlalchemy import update, text
 from app.database import create_tables, async_session_factory, engine
 from app.models import SimulationRun
 from app.bootstrap import ensure_seeded
-from app.api import analytics, simulation, decisions, conflicts, reviews, agents, policies, transactions, auth
+from app.api import analytics, simulation, decisions, conflicts, reviews, agents, policies, transactions, auth, webhooks, system
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(name)s | %(levelname)s | %(message)s")
 logger = logging.getLogger("agentguard")
@@ -32,6 +32,13 @@ async def lifespan(app: FastAPI):
         cols = {row[1] for row in cols_res.fetchall()}
         if cols and "reviewed_by" not in cols:
             await conn.execute(text("ALTER TABLE human_reviews ADD COLUMN reviewed_by VARCHAR"))
+
+        user_cols_res = await conn.execute(text("PRAGMA table_info(users)"))
+        user_cols = {row[1] for row in user_cols_res.fetchall()}
+        if user_cols and "organization" not in user_cols:
+            await conn.execute(text("ALTER TABLE users ADD COLUMN organization VARCHAR DEFAULT 'AgentGuard HQ'"))
+        if user_cols and "job_title" not in user_cols:
+            await conn.execute(text("ALTER TABLE users ADD COLUMN job_title VARCHAR"))
     async with async_session_factory() as session:
         await session.execute(
             update(SimulationRun)
@@ -71,6 +78,8 @@ app.include_router(reviews.router)
 app.include_router(agents.router)
 app.include_router(policies.router)
 app.include_router(transactions.router)
+app.include_router(webhooks.router)
+app.include_router(system.router)
 
 
 @app.get("/health")

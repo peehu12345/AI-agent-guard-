@@ -25,21 +25,96 @@ async def test_health_endpoint(client):
 async def test_auth_register_login_and_me(client):
     reg = await client.post(
         "/api/auth/register",
-        json={"username": "op1@agentguard.ai", "full_name": "Operator One", "password": "pass1234"},
+        json={
+            "username": "op1@agentguard.ai",
+            "full_name": "Operator One",
+            "organization": "FinServe India",
+            "job_title": "Risk Lead",
+            "password": "pass1234",
+        },
     )
     assert reg.status_code == 201
     token = reg.json()["access_token"]
     assert reg.json()["user"]["username"] == "op1@agentguard.ai"
+    assert reg.json()["user"]["organization"] == "FinServe India"
 
-    me = await client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    headers = {"Authorization": f"Bearer {token}"}
+    me = await client.get("/api/auth/me", headers=headers)
     assert me.status_code == 200
     assert me.json()["full_name"] == "Operator One"
+
+    upd = await client.patch(
+        "/api/auth/profile",
+        json={"full_name": "Operator Prime", "organization": "FinServe Global", "job_title": "VP Risk"},
+        headers=headers,
+    )
+    assert upd.status_code == 200
+    assert upd.json()["organization"] == "FinServe Global"
+
+    pw = await client.post(
+        "/api/auth/change-password",
+        json={"current_password": "pass1234", "new_password": "newpass5678"},
+        headers=headers,
+    )
+    assert pw.status_code == 200
+
+    relogin = await client.post(
+        "/api/auth/login",
+        json={"username": "op1@agentguard.ai", "password": "newpass5678"},
+    )
+    assert relogin.status_code == 200
+
+    team = await client.get("/api/auth/team", headers=headers)
+    assert team.status_code == 200
+    assert len(team.json()) >= 1
 
     bad = await client.post(
         "/api/auth/login",
         json={"username": "op1@agentguard.ai", "password": "wrongpassword"},
     )
     assert bad.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_webhook_ingest_and_system_status(client, db_session, auth_headers):
+    @asynccontextmanager
+    async def _factory():
+        yield db_session
+
+    await ensure_seeded(session_factory=_factory, run_initial_sim=False)
+
+    res = await client.post(
+        "/api/webhooks/payment-failed",
+        json={
+            "customer_email": "rohan@acme.in",
+            "customer_name": "Rohan Kapoor",
+            "amount": 75000,
+            "currency": "INR",
+            "payment_method": "UPI Autopay",
+            "failure_reason": "bank_timeout",
+            "retry_count": 0,
+            "recovery_probability": 0.8,
+            "intervention_cost": 300,
+            "previous_successful_payments": 4,
+            "last_contact_hours_ago": 72,
+            "customer_opt_out": False,
+            "risk_level": "HIGH",
+            "use_llm": False,
+        },
+        headers=auth_headers,
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["transaction_id"].startswith("TXN-LIVE-")
+    assert data["policy"]["decision"] == "REVIEW"
+    assert "HIGH_VALUE_TRANSACTION" in data["policy"]["triggered_policies"]
+
+    sys_res = await client.get("/api/system/status", headers=auth_headers)
+    assert sys_res.status_code == 200
+    counts = sys_res.json()["counts"]
+    assert counts["transactions"] == 1
+    assert counts["decisions"] == 1
+    assert counts["reviews_pending"] == 1
 
 
 @pytest.mark.asyncio

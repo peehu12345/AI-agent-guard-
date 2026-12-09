@@ -2,7 +2,46 @@ export interface User {
   id: string;
   username: string;
   full_name: string;
+  organization: string;
+  job_title?: string | null;
   role: string;
+  created_at?: string | null;
+}
+
+export interface SystemStatus {
+  version: string;
+  database_engine: string;
+  gemini_configured: boolean;
+  counts: {
+    customers: number;
+    transactions: number;
+    decisions: number;
+    conflicts: number;
+    reviews_pending: number;
+    active_agents: number;
+    total_agents: number;
+    active_policies: number;
+    total_policies: number;
+    team_members: number;
+    simulation_runs: number;
+  };
+}
+
+export interface WebhookPaymentRequest {
+  customer_email: string;
+  customer_name: string;
+  amount: number;
+  currency: string;
+  payment_method: string;
+  failure_reason: string;
+  retry_count: number;
+  recovery_probability: number;
+  intervention_cost: number;
+  previous_successful_payments: number;
+  last_contact_hours_ago: number;
+  customer_opt_out: boolean;
+  risk_level: string;
+  use_llm: boolean;
 }
 
 export interface AuthResponse {
