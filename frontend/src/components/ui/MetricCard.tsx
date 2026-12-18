@@ -27,16 +27,16 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 }) => {
   return (
     <div className={clsx(
-      "glass-panel rounded-xl p-6 transition-all duration-300 hover:scale-[1.02]",
+      "glass-panel rounded-xl p-4 sm:p-5 lg:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-700/80 min-w-0",
       glowStyles[glowColor]
     )}>
-      <div className="flex justify-between items-start">
-        <div>
-          <p className="text-sm font-medium text-slate-400">{label}</p>
-          <p className="text-3xl font-bold font-mono text-slate-100 mt-2">{value}</p>
+      <div className="flex justify-between items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs sm:text-sm font-medium text-slate-400 truncate">{label}</p>
+          <p className="text-2xl sm:text-3xl font-bold font-mono text-slate-100 mt-1.5 sm:mt-2 break-words">{value}</p>
         </div>
         <div className={clsx(
-          "p-2.5 rounded-lg border",
+          "p-2.5 rounded-lg border shrink-0",
           glowColor === 'primary' && "bg-indigo-500/10 border-indigo-500/20 text-indigo-400",
           glowColor === 'success' && "bg-emerald-500/10 border-emerald-500/20 text-emerald-400",
           glowColor === 'warning' && "bg-amber-500/10 border-amber-500/20 text-amber-400",
@@ -47,7 +47,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         </div>
       </div>
       {description && (
-        <p className="text-xs text-slate-400 mt-4 border-t border-slate-800/60 pt-3">
+        <p className="text-xs text-slate-400 mt-3 sm:mt-4 border-t border-slate-800/60 pt-2.5 sm:pt-3 leading-relaxed">
           {description}
         </p>
       )}

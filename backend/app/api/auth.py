@@ -154,8 +154,14 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
 
 @router.post("/register", status_code=201)
 async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    """Register a new operator/analyst account and return an access token."""
+    """Register a new operator/analyst account."""
     norm_user = body.username.strip().lower()
+    clean_name = body.full_name.strip()
+    if len(norm_user) < 3:
+        raise HTTPException(status_code=422, detail="Login ID / email must be at least 3 characters")
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=422, detail="Full name must be at least 2 characters")
+
     existing = (await db.execute(select(User).where(User.username == norm_user))).scalar_one_or_none()
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email / login ID already exists")
@@ -163,9 +169,9 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     user = User(
         id=str(uuid.uuid4()),
         username=norm_user,
-        full_name=body.full_name.strip(),
-        organization=(body.organization or "AgentGuard Workspace").strip(),
-        job_title=(body.job_title or "Payment Operations").strip(),
+        full_name=clean_name,
+        organization=(body.organization or "AgentGuard Workspace").strip() or "AgentGuard Workspace",
+        job_title=(body.job_title or "Payment Operations").strip() or "Payment Operations",
         password_hash=hash_password(body.password),
         role="OPERATOR",
         is_active=True,
@@ -173,7 +179,12 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     db.add(user)
     await db.commit()
 
-    return {"access_token": create_access_token(user), "token_type": "bearer", "user": _user_dict(user)}
+    return {
+        "message": "Account created successfully",
+        "access_token": create_access_token(user),
+        "token_type": "bearer",
+        "user": _user_dict(user),
+    }
 
 
 @router.get("/me")

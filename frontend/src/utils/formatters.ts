@@ -21,3 +21,17 @@ export const formatDateTime = (dt: string | null) => {
 export const formatConfidence = (c: number) => {
   return `${(c * 100).toFixed(0)}%`;
 };
+
+export const extractApiError = (err: unknown, fallback: string): string => {
+  const detail = (err as any)?.response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    const firstMsg = detail[0]?.msg;
+    if (typeof firstMsg === 'string' && firstMsg.trim()) {
+      return firstMsg.replace(/^Value error,\s*/i, '');
+    }
+  }
+  return fallback;
+};

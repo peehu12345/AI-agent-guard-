@@ -213,17 +213,40 @@ export const AgentFlowDiagram: React.FC<FlowProps> = ({ conflicts = [], kpis = n
   }, [txnLabel, guardLabel, outLabel, setNodes]);
 
   return (
-    <div className="w-full h-72 sm:h-96 border border-slate-900 rounded-xl overflow-hidden bg-slate-950/40">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        fitView
-      >
-        <Background color="#1e293b" gap={16} />
-        <Controls className="bg-slate-900 border border-slate-800 text-slate-100" />
-      </ReactFlow>
+    <div className="space-y-2.5">
+      <div className="w-full h-64 sm:h-80 lg:h-96 border border-slate-900 rounded-xl overflow-hidden bg-slate-950/50">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          fitView
+          fitViewOptions={{ padding: 0.16 }}
+          minZoom={0.2}
+          maxZoom={1.5}
+        >
+          <Background color="#1e293b" gap={16} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+        <div className="rounded-lg bg-slate-950/70 border border-slate-900 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-slate-400">1. Input</span>
+          <span className="font-mono font-semibold text-sky-400">{kpis ? `${kpis.total_transactions} Txns` : 'Stream'}</span>
+        </div>
+        <div className="rounded-lg bg-slate-950/70 border border-slate-900 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-slate-400">2. Router</span>
+          <span className="font-mono font-semibold text-indigo-400">{conflicts.length} Conflicts</span>
+        </div>
+        <div className="rounded-lg bg-slate-950/70 border border-slate-900 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-slate-400">3. Guardrails</span>
+          <span className="font-mono font-semibold text-amber-400">Hard &amp; Soft</span>
+        </div>
+        <div className="rounded-lg bg-slate-950/70 border border-slate-900 px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-slate-400">4. Verdict</span>
+          <span className="font-mono font-semibold text-emerald-400">{kpis ? `${kpis.actions_allowed} Allowed` : 'Ready'}</span>
+        </div>
+      </div>
     </div>
   );
 };

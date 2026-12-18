@@ -34,6 +34,7 @@ async def test_auth_register_login_and_me(client):
         },
     )
     assert reg.status_code == 201
+    assert reg.json()["message"] == "Account created successfully"
     token = reg.json()["access_token"]
     assert reg.json()["user"]["username"] == "op1@agentguard.ai"
     assert reg.json()["user"]["organization"] == "FinServe India"

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api, { TOKEN_STORAGE_KEY } from '../services/api';
-import { User } from '../types';
+import { AuthResponse, User } from '../types';
 
 interface RegisterPayload {
   username: string;
@@ -14,7 +14,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<AuthResponse>;
   refreshUser: () => Promise<void>;
   logout: () => void;
 }
@@ -52,9 +52,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (payload: RegisterPayload) => {
-    const res = await api.register(payload);
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
-    setUser(res.user);
+    // Do not persist token or set active user on registration so the user
+    // sees the "Account created successfully" confirmation and signs in on /login.
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    return api.register(payload);
   };
 
   const logout = () => {

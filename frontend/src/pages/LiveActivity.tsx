@@ -64,13 +64,13 @@ export const LiveActivity: React.FC = () => {
       </div>
 
       {/* Agents Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         {agents.map((agent) => (
-          <div key={agent.id} className="glass-panel rounded-xl p-5 border border-slate-900 flex flex-col justify-between">
-            <div className="flex justify-between items-start gap-2 mb-3">
+          <div key={agent.id} className="glass-panel rounded-xl p-4 sm:p-5 border border-slate-900 flex flex-col justify-between min-w-0">
+            <div className="flex flex-wrap justify-between items-center gap-1.5 mb-3">
               <AgentBadge agentId={agent.agent_id} />
               <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono font-semibold shrink-0">
-                PRIORITY {agent.priority}
+                P{agent.priority} • PRIORITY
               </span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed mb-4">{agent.description}</p>
@@ -99,28 +99,28 @@ export const LiveActivity: React.FC = () => {
       {/* Visual Centerpiece and Activity Feed Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
         {/* React Flow Visual Canvas */}
-        <div className="lg:col-span-2 space-y-4">
+        <div className="lg:col-span-2 space-y-3 sm:space-y-4">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
-            <h3 className="text-lg font-semibold text-slate-200">Autonomous Governance Topology</h3>
+            <h3 className="text-base sm:text-lg font-semibold text-slate-200">Autonomous Governance Topology</h3>
             <span className="text-xs text-slate-400">Visual Left-to-Right Decision Stream</span>
           </div>
           <AgentFlowDiagram conflicts={conflicts} kpis={kpis} />
         </div>
 
         {/* Live Feed Sidebar */}
-        <div className="glass-panel rounded-xl p-5 sm:p-6 border border-slate-900 flex flex-col h-[380px] sm:h-[450px]">
+        <div className="glass-panel rounded-xl p-4 sm:p-6 border border-slate-900 flex flex-col h-[340px] sm:h-[420px] lg:h-[450px]">
           <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-900">
-            <FileText className="w-4 h-4 text-slate-400" />
+            <FileText className="w-4 h-4 text-slate-400 shrink-0" />
             <h3 className="text-sm font-semibold text-slate-200">Real-time Control Log</h3>
           </div>
-          <div className="flex-1 overflow-y-auto space-y-4 pr-2">
+          <div className="flex-1 overflow-y-auto space-y-4 pr-1 sm:pr-2">
             {feed.map((event) => (
-              <div key={event.id} className="border-b border-slate-900/60 pb-3 last:border-b-0 space-y-1.5">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-mono text-slate-400">{event.transaction_id || 'SYSTEM'}</span>
-                  <span className="text-[10px] text-slate-500">{formatDateTime(event.created_at)}</span>
+              <div key={event.id} className="border-b border-slate-900/60 pb-3 last:border-b-0 space-y-1.5 min-w-0">
+                <div className="flex flex-wrap justify-between items-center gap-1 text-xs">
+                  <span className="font-mono text-slate-400 truncate">{event.transaction_id || 'SYSTEM'}</span>
+                  <span className="text-[10px] text-slate-500 shrink-0">{formatDateTime(event.created_at)}</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-slate-300">
                     {event.event_type === 'CONFLICT'
                       ? 'COLLISION'
@@ -132,7 +132,7 @@ export const LiveActivity: React.FC = () => {
                   </span>
                   {event.policy_decision && <StatusBadge status={event.policy_decision} />}
                 </div>
-                <p className="text-xs text-slate-400 font-medium leading-relaxed">{event.reason}</p>
+                <p className="text-xs text-slate-400 font-medium leading-relaxed break-words">{event.reason}</p>
               </div>
             ))}
           </div>
